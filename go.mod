@@ -2,12 +2,20 @@ module github.com/vlladoff/ai-tools-api
 
 go 1.25.2
 
-require google.golang.org/genai v1.34.0
+require (
+	github.com/joho/godotenv v1.5.1
+	github.com/mafredri/cdp v0.35.0
+	github.com/playwright-community/playwright-go v0.5200.1
+	google.golang.org/genai v1.34.0
+)
 
 require (
 	cloud.google.com/go v0.116.0 // indirect
 	cloud.google.com/go/auth v0.9.3 // indirect
 	cloud.google.com/go/compute/metadata v0.5.0 // indirect
+	github.com/deckarep/golang-set/v2 v2.7.0 // indirect
+	github.com/go-jose/go-jose/v3 v3.0.4 // indirect
+	github.com/go-stack/stack v1.8.1 // indirect
 	github.com/golang/groupcache v0.0.0-20210331224755-41bb18bfe9da // indirect
 	github.com/google/go-cmp v0.6.0 // indirect
 	github.com/google/s2a-go v0.1.8 // indirect
