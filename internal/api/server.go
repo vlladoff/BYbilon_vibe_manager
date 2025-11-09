@@ -8,34 +8,39 @@ import (
 
 	"github.com/vlladoff/ai-tools-api/internal/firecrawl"
 	"github.com/vlladoff/ai-tools-api/internal/gemini"
-	geminiweb "github.com/vlladoff/ai-tools-api/internal/gemini-web"
 	"github.com/vlladoff/ai-tools-api/internal/jina"
+	"github.com/vlladoff/ai-tools-api/internal/replicate"
 )
 
 type Server struct {
-	gemini      *gemini.Client
-	geminiWeb   *geminiweb.PlaywrightClient
-	jina        *jina.Client
-	firecrawl   *firecrawl.Client
-	httpServer  *http.Server
+	gemini     *gemini.Client
+	jina       *jina.Client
+	firecrawl  *firecrawl.Client
+	replicate  *replicate.Client
+	httpServer *http.Server
 }
 
 func NewServer(
 	gemini *gemini.Client,
-	geminiWeb *geminiweb.PlaywrightClient,
 	jina *jina.Client,
 	firecrawl *firecrawl.Client,
+	replicateClient *replicate.Client,
 	port string,
 ) *Server {
 	s := &Server{
 		gemini:    gemini,
-		geminiWeb: geminiWeb,
 		jina:      jina,
 		firecrawl: firecrawl,
+		replicate: replicateClient,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/process-images", s.handleProcessImages)
+	// Use Firecrawl by default (faster and more efficient)
+	mux.HandleFunc("/api/etsy-listing", s.handleEtsyListingFirecrawl)
+	// Legacy Jina-based endpoint (fallback)
+	mux.HandleFunc("/api/etsy-listing-jina", s.handleEtsyListing)
+	mux.HandleFunc("/api/generate-images", s.handleGenerateImages)
 	mux.HandleFunc("/health", s.handleHealth)
 
 	s.httpServer = &http.Server{

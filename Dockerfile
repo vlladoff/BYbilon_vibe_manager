@@ -1,11 +1,6 @@
 # Multi-stage build for optimal size and caching
 
-# Stage 1: Playwright browser installer
-FROM mcr.microsoft.com/playwright:v1.52.0-noble AS pw-builder
-
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-
-# Stage 2: Go builder
+# Stage 1: Go builder
 FROM golang:1.24-bookworm AS builder
 
 WORKDIR /app
@@ -20,58 +15,20 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o api ./cmd/api && \
     strip api 2>/dev/null || true
 
-# Stage 3: Final runtime image
-FROM debian:bookworm-slim
+# Stage 2: Final runtime image
+FROM alpine:3.19
 
-ENV DEBIAN_FRONTEND=noninteractive
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    tzdata \
-    libnss3 \
-    libx11-6 \
-    libx11-xcb1 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxrandr2 \
-    libxkbcommon0 \
-    libgbm1 \
-    libglib2.0-0 \
-    libcairo2 \
-    libpango-1.0-0 \
-    libdrm2 \
-    libxshmfence1 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libatspi2.0-0 \
-    libgtk-3-0 \
-    libasound2 \
-    libcups2 \
-    fonts-liberation \
-    fonts-noto-color-emoji \
-    && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean
-
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-ENV HOME=/home/appuser
-
-RUN groupadd -g 1000 appuser && \
-    useradd -u 1000 -g appuser -s /bin/bash -m -d /home/appuser appuser && \
-    mkdir -p /app /ms-playwright && \
-    chown -R appuser:appuser /app /home/appuser /ms-playwright
-
-COPY --from=pw-builder --chown=appuser:appuser /ms-playwright /ms-playwright
+RUN apk --no-cache add ca-certificates tzdata && \
+    addgroup -g 1000 appuser && \
+    adduser -u 1000 -G appuser -s /bin/sh -D appuser && \
+    mkdir -p /app && \
+    chown -R appuser:appuser /app
 
 WORKDIR /app
 
 COPY --from=builder --chown=appuser:appuser /app/api /app/api
 
 USER appuser
-
-RUN mkdir -p /home/appuser/.cache/ms-playwright && \
-    ln -s /ms-playwright /home/appuser/.cache/ms-playwright/playwright-1.52.0
 
 EXPOSE 8080
 

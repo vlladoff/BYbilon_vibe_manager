@@ -1,0 +1,50 @@
+# Frontend
+front-end/node_modules
+front-end/build
+front-end/dist
+
+# Git
+.git
+.gitignore
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Build artifacts
+api
+api-server
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test
+*.test
+coverage
+*.out
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docs
+*.md
+!README.md
+
+# Temporary files
+*.log
+tmp/
+temp/
+
+# Docker
+docker-compose.yml
+Dockerfile

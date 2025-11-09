@@ -1,0 +1,71 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-tools-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}
+      - JINA_API_KEY=${JINA_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}
+      - ETSY_GET_LINK_FOR_CRAWL_PROMPT=${ETSY_GET_LINK_FOR_CRAWL_PROMPT}
+      - ETSY_SYSTEM_PROMPT=${ETSY_SYSTEM_PROMPT}
+      - IMAGE_PROMPT_1=${IMAGE_PROMPT_1}
+      - IMAGE_PROMPT_2=${IMAGE_PROMPT_2}
+      - IMAGE_PROMPT_3=${IMAGE_PROMPT_3}
+    env_file:
+      - .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "api"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - ai-tools-network
+
+  frontend:
+    build:
+      context: ./front-end
+      dockerfile: Dockerfile
+      target: development
+    container_name: ai-tools-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://backend:8080
+    volumes:
+      - ./front-end:/app
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ai-tools-network
+
+  frontend-prod:
+    build:
+      context: ./front-end
+      dockerfile: Dockerfile
+      target: production
+    container_name: ai-tools-frontend-prod
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ai-tools-network
+    profiles:
+      - production
+
+networks:
+  ai-tools-network:
+    driver: bridge

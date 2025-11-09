@@ -12,8 +12,8 @@ import (
 	"github.com/vlladoff/ai-tools-api/internal/api"
 	"github.com/vlladoff/ai-tools-api/internal/firecrawl"
 	"github.com/vlladoff/ai-tools-api/internal/gemini"
-	geminiweb "github.com/vlladoff/ai-tools-api/internal/gemini-web"
 	"github.com/vlladoff/ai-tools-api/internal/jina"
+	"github.com/vlladoff/ai-tools-api/internal/replicate"
 )
 
 func main() {
@@ -39,18 +39,17 @@ func main() {
 		log.Fatalf("Failed to create Firecrawl client: %v", err)
 	}
 
-	geminiWebClient, err := geminiweb.NewPlaywrightClient()
+	replicateClient, err := replicate.NewClient()
 	if err != nil {
-		log.Fatalf("Failed to create Gemini Web client: %v", err)
+		log.Fatalf("Failed to create Replicate client: %v", err)
 	}
-	defer geminiWebClient.Close()
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 
-	server := api.NewServer(geminiClient, geminiWebClient, jinaClient, firecrawlClient, port)
+	server := api.NewServer(geminiClient, jinaClient, firecrawlClient, replicateClient, port)
 
 	go func() {
 		if err := server.Start(); err != nil {
