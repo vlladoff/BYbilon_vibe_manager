@@ -1,38 +1,55 @@
-# Multi-stage build for optimal size and caching
+# Build stage
+FROM golang:1.24-alpine AS builder
 
-# Stage 1: Go builder
-FROM golang:1.24-bookworm AS builder
+# Install git (for go modules)
+RUN apk add --no-cache git
 
+# Set working directory
 WORKDIR /app
 
+# Copy go mod files
 COPY go.mod go.sum ./
+
+# Download dependencies
 RUN go mod download
 
+# Copy source code
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build \
-    -ldflags="-s -w" \
-    -a -installsuffix cgo \
-    -o api ./cmd/api && \
-    strip api 2>/dev/null || true
 
-# Stage 2: Final runtime image
-FROM alpine:3.19
+# Build the application
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o api-server ./cmd/api
 
-RUN apk --no-cache add ca-certificates tzdata && \
-    addgroup -g 1000 appuser && \
-    adduser -u 1000 -G appuser -s /bin/sh -D appuser && \
-    mkdir -p /app && \
-    chown -R appuser:appuser /app
+# Production stage
+FROM alpine:latest
 
+# Install ca-certificates for HTTPS requests
+RUN apk --no-cache add ca-certificates
+
+# Create non-root user
+RUN addgroup -g 1001 -S appgroup && \
+    adduser -u 1001 -S appuser -G appgroup
+
+# Set working directory
 WORKDIR /app
 
-COPY --from=builder --chown=appuser:appuser /app/api /app/api
+# Copy binary from builder stage
+COPY --from=builder /app/api-server .
 
+# Create .env file (will be mounted from host)
+RUN touch .env
+
+# Change ownership to appuser
+RUN chown -R appuser:appgroup /app
+
+# Switch to non-root user
 USER appuser
 
+# Expose port
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD pgrep -f api || exit 1
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
 
-CMD ["./api"]
+# Run the application
+CMD ["./api-server"]

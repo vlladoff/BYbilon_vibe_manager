@@ -1,71 +1,51 @@
+version: '3.8'
+
 services:
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: ai-tools-backend
+  api:
+    build: .
+    container_name: ai-tools-api
+    restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
       - PORT=8080
-      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}
-      - JINA_API_KEY=${JINA_API_KEY}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}
-      - ETSY_GET_LINK_FOR_CRAWL_PROMPT=${ETSY_GET_LINK_FOR_CRAWL_PROMPT}
-      - ETSY_SYSTEM_PROMPT=${ETSY_SYSTEM_PROMPT}
-      - IMAGE_PROMPT_1=${IMAGE_PROMPT_1}
-      - IMAGE_PROMPT_2=${IMAGE_PROMPT_2}
-      - IMAGE_PROMPT_3=${IMAGE_PROMPT_3}
+      - DEV=0
     env_file:
       - .env
-    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "pgrep", "-f", "api"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 5s
+      start_period: 40s
     networks:
-      - ai-tools-network
+      - api-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   frontend:
     build:
       context: ./front-end
-      dockerfile: Dockerfile
       target: development
     container_name: ai-tools-frontend
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
-      - VITE_API_URL=http://backend:8080
-    volumes:
-      - ./front-end:/app
-      - /app/node_modules
+      - VITE_API_URL=http://localhost:8080
     depends_on:
-      backend:
-        condition: service_healthy
-    restart: unless-stopped
+      - api
     networks:
-      - ai-tools-network
-
-  frontend-prod:
-    build:
-      context: ./front-end
-      dockerfile: Dockerfile
-      target: production
-    container_name: ai-tools-frontend-prod
-    ports:
-      - "80:80"
-    depends_on:
-      backend:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - ai-tools-network
-    profiles:
-      - production
+      - api-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
-  ai-tools-network:
+  api-network:
     driver: bridge
