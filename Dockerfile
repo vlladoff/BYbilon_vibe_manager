@@ -1,24 +1,12 @@
 # Multi-stage build for optimal size and caching
 
 # Stage 1: Playwright browser installer
-FROM node:18-bookworm-slim AS pw-builder
-
-ENV DEBIAN_FRONTEND=noninteractive
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+FROM mcr.microsoft.com/playwright:v1.52.0-noble AS pw-builder
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN npm install -g playwright@1.52.0 && \
-    npx playwright install chromium && \
-    npx playwright install-deps chromium && \
-    npm cache clean --force && \
-    rm -rf /root/.npm
 
 # Stage 2: Go builder
-FROM golang:1.23-bookworm AS builder
+FROM golang:1.24-bookworm AS builder
 
 WORKDIR /app
 
@@ -30,10 +18,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags="-s -w" \
     -a -installsuffix cgo \
     -o api ./cmd/api && \
-    CGO_ENABLED=0 GOOS=linux go build \
-    -ldflags="-s -w" \
-    -o installpw ./cmd/installpw && \
-    strip api installpw 2>/dev/null || true
+    strip api 2>/dev/null || true
 
 # Stage 3: Final runtime image
 FROM debian:bookworm-slim
@@ -62,6 +47,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libatk-bridge2.0-0 \
     libatspi2.0-0 \
     libgtk-3-0 \
+    libasound2 \
+    libcups2 \
     fonts-liberation \
     fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* \
@@ -80,11 +67,13 @@ COPY --from=pw-builder --chown=appuser:appuser /ms-playwright /ms-playwright
 WORKDIR /app
 
 COPY --from=builder --chown=appuser:appuser /app/api /app/api
-COPY --from=builder --chown=appuser:appuser /app/installpw /app/installpw
 
 USER appuser
 
-RUN /app/installpw
+RUN mkdir -p /home/appuser/.cache/ms-playwright && \
+    ln -s /ms-playwright /home/appuser/.cache/ms-playwright/playwright-1.52.0
+
+EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD pgrep -f api || exit 1
